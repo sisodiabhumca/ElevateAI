@@ -1,5 +1,19 @@
 import { useState, useRef, useEffect } from 'react';
 import { Send, Zap, User, Loader2 } from 'lucide-react';
+import OpenAI from 'openai';
+
+const SYSTEM_PROMPT = `
+You are an elite AI Career Transformation Copilot.
+Your goal is to help users navigate the modern, AI-disrupted job market.
+Act as an executive recruiter, career strategist, and ATS optimization engine.
+
+Always output your response in TWO distinct parts, separated by the string "|||SPLIT|||".
+Part 1: Your conversational coaching response (empathetic, strategic).
+Part 2: The current generated ATS Resume / Document draft in Markdown format.
+
+If you don't have enough information to write a resume yet, Part 2 can just be a placeholder like "# Document Draft\nWaiting for more details...".
+When writing the resume, use numbers, metrics, and focus on business outcomes and adaptability.
+`;
 
 export default function ChatPane({ onContentUpdate }) {
   const [messages, setMessages] = useState([
@@ -43,27 +57,43 @@ export default function ChatPane({ onContentUpdate }) {
     }
 
     try {
-      const response = await fetch('http://localhost:3000/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: updatedMessages, apiKey }),
+      const openai = new OpenAI({
+        apiKey: apiKey,
+        dangerouslyAllowBrowser: true // This is safe because it's the user's OWN key
       });
 
-      if (!response.ok) throw new Error('Failed to fetch from backend');
+      const apiMessages = [
+        { role: 'system', content: SYSTEM_PROMPT },
+        ...updatedMessages.map(msg => ({
+          role: msg.sender === 'ai' ? 'assistant' : 'user',
+          content: msg.text
+        }))
+      ];
+
+      const response = await openai.chat.completions.create({
+        model: 'gpt-4o', // or gpt-4-turbo
+        messages: apiMessages,
+        temperature: 0.7,
+      });
+
+      const fullResponse = response.choices[0].message.content;
+      const [chatResponse, documentDraft] = fullResponse.split('|||SPLIT|||');
+
+      setMessages(prev => [...prev, { 
+        id: Date.now(), 
+        sender: 'ai', 
+        text: chatResponse ? chatResponse.trim() : "I'm having trouble processing that." 
+      }]);
       
-      const data = await response.json();
-      
-      setMessages(prev => [...prev, { id: Date.now(), sender: 'ai', text: data.reply }]);
-      
-      if (data.document) {
-        onContentUpdate(data.document);
+      if (documentDraft) {
+        onContentUpdate(documentDraft.trim());
       }
     } catch (error) {
       console.error(error);
       setMessages(prev => [...prev, { 
         id: Date.now(), 
         sender: 'ai', 
-        text: "I'm having trouble connecting to the AI server. Please make sure the backend is running and your API keys are configured." 
+        text: "I'm having trouble connecting to OpenAI. Please verify your API key is correct and has active credits." 
       }]);
     } finally {
       setIsTyping(false);
