@@ -1,10 +1,38 @@
-import { ArrowRight, Briefcase, Zap, TrendingUp, ShieldCheck, Target } from 'lucide-react';
-import './LandingPage.css'; // We'll create specific styles here if needed
+import { useState } from 'react';
+import { ArrowRight, Briefcase, Zap, TrendingUp, ShieldCheck, Target, Loader2 } from 'lucide-react';
+import { supabase } from '../lib/supabaseClient';
+import './LandingPage.css';
 
-export default function LandingPage({ onStart }) {
+export default function LandingPage() {
+  const [loading, setLoading] = useState(false);
+  const [email, setEmail] = useState('');
+  const [apiKey, setApiKey] = useState('');
+  const [message, setMessage] = useState('');
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setMessage('');
+    
+    if (apiKey) {
+      localStorage.setItem('user_openai_key', apiKey);
+    }
+    
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: window.location.origin }
+    });
+
+    if (error) {
+      setMessage(error.message);
+    } else {
+      setMessage('Check your email for the login link!');
+    }
+    setLoading(false);
+  };
+
   return (
     <div className="landing-page main-content">
-      {/* Navbar */}
       <nav className="navbar flex-center">
         <div className="nav-content">
           <div className="logo flex-center">
@@ -12,13 +40,11 @@ export default function LandingPage({ onStart }) {
             <span className="logo-text">Elevate<span className="text-muted">AI</span></span>
           </div>
           <div className="nav-links">
-            <button className="btn-secondary" onClick={onStart}>Log In</button>
-            <button className="btn-primary" onClick={onStart}>Get Started</button>
+            <a href="#login" className="btn-secondary">Log In</a>
           </div>
         </div>
       </nav>
 
-      {/* Hero Section */}
       <section className="hero flex-center animate-fade-in">
         <div className="hero-content text-center">
           <div className="badge glass-panel text-gradient">The Future of Work is Here</div>
@@ -29,19 +55,41 @@ export default function LandingPage({ onStart }) {
           <p className="hero-subtitle text-secondary">
             Not just another resume writer. In an era of unprecedented AI disruption and economic restructuring, we help you rebuild momentum, pivot to resilient roles, and secure opportunities.
           </p>
-          <div className="hero-cta flex-center">
-            <button className="btn-primary animate-pulse-glow" onClick={onStart}>
-              Start Your Transformation <ArrowRight size={20} />
-            </button>
+          
+          <div id="login" className="login-box glass-panel" style={{ padding: '24px', marginTop: '24px', width: '100%', maxWidth: '400px' }}>
+            <h3 style={{ marginBottom: '16px' }}>Start Your Transformation</h3>
+            <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <input 
+                type="email" 
+                placeholder="Enter your email address" 
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                style={{ width: '100%' }}
+              />
+              <input 
+                type="password" 
+                placeholder="Your OpenAI API Key (sk-...)" 
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                required
+                style={{ width: '100%' }}
+              />
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                Your key is stored locally in your browser and used only for your sessions.
+              </p>
+              <button className="btn-primary" type="submit" disabled={loading} style={{ width: '100%' }}>
+                {loading ? <Loader2 className="animate-spin" size={20} /> : 'Login & Save Key'}
+              </button>
+            </form>
+            {message && <p style={{ marginTop: '12px', fontSize: '0.9rem', color: 'var(--accent-primary)' }}>{message}</p>}
           </div>
         </div>
         
-        {/* Abstract Background Shapes */}
         <div className="bg-shape shape-1"></div>
         <div className="bg-shape shape-2"></div>
       </section>
 
-      {/* Features Section */}
       <section className="features flex-center animate-fade-in" style={{ animationDelay: '0.2s' }}>
         <div className="features-grid">
           <div className="feature-card glass-panel">

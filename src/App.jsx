@@ -1,16 +1,37 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import LandingPage from './components/LandingPage';
 import Dashboard from './components/Dashboard';
+import { supabase } from './lib/supabaseClient';
 
 function App() {
-  const [isDashboardOpen, setIsDashboardOpen] = useState(false);
+  const [session, setSession] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setLoading(false);
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  if (loading) {
+    return <div className="app-container flex-center">Loading...</div>;
+  }
 
   return (
     <div className="app-container">
-      {isDashboardOpen ? (
-        <Dashboard onBack={() => setIsDashboardOpen(false)} />
+      {!session ? (
+        <LandingPage />
       ) : (
-        <LandingPage onStart={() => setIsDashboardOpen(true)} />
+        <Dashboard session={session} />
       )}
     </div>
   );

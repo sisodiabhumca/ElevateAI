@@ -1,8 +1,26 @@
 import { Download, Copy, Maximize2, FileText, Globe, MessageSquare } from 'lucide-react';
+import { useRef } from 'react';
+import html2pdf from 'html2pdf.js';
 
 export default function DocumentPane({ activeDocument, setActiveDocument, content }) {
-  
-  // Simple markdown-to-html parser for our mock content
+  const documentRef = useRef(null);
+
+  const handleDownloadPDF = () => {
+    if (!documentRef.current || !content) return;
+    
+    const element = documentRef.current;
+    const opt = {
+      margin:       0.5,
+      filename:     `ElevateAI_${activeDocument}.pdf`,
+      image:        { type: 'jpeg', quality: 0.98 },
+      html2canvas:  { scale: 2 },
+      jsPDF:        { unit: 'in', format: 'letter', orientation: 'portrait' }
+    };
+    
+    html2pdf().set(opt).from(element).save();
+  };
+
+  // Simple markdown-to-html parser
   const renderContent = () => {
     if (!content) {
       return (
@@ -13,7 +31,6 @@ export default function DocumentPane({ activeDocument, setActiveDocument, conten
       );
     }
 
-    // Very basic markdown parsing for demo purposes
     const htmlContent = content
       .split('\n')
       .map(line => {
@@ -22,16 +39,14 @@ export default function DocumentPane({ activeDocument, setActiveDocument, conten
         if (line.startsWith('* ')) return `<li>${line.substring(2).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')}</li>`;
         if (line.trim() === '') return '';
         
-        // Handle bolding in normal text
         let parsedLine = line.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
         return `<p>${parsedLine}</p>`;
       })
       .join('');
 
-    // Wrap list items in ul
     const formattedHtml = htmlContent.replace(/(<li>.*<\/li>)/g, '<ul>$1</ul>').replace(/<\/ul><ul>/g, '');
 
-    return <div dangerouslySetInnerHTML={{ __html: formattedHtml }} />;
+    return <div ref={documentRef} dangerouslySetInnerHTML={{ __html: formattedHtml }} />;
   };
 
   return (
@@ -64,10 +79,10 @@ export default function DocumentPane({ activeDocument, setActiveDocument, conten
           </button>
         </div>
         <div className="doc-actions">
-          <button className="icon-btn" title="Copy to Clipboard">
+          <button className="icon-btn" title="Copy to Clipboard" onClick={() => navigator.clipboard.writeText(content)}>
             <Copy size={18} />
           </button>
-          <button className="icon-btn" title="Download PDF">
+          <button className="icon-btn" title="Download PDF" onClick={handleDownloadPDF}>
             <Download size={18} />
           </button>
           <button className="icon-btn" title="Fullscreen">

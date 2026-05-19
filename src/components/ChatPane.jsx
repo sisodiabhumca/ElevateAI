@@ -21,48 +21,53 @@ export default function ChatPane({ onContentUpdate }) {
     scrollToBottom();
   }, [messages, isTyping]);
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!input.trim()) return;
 
     const userMessage = { id: Date.now(), sender: 'user', text: input };
-    setMessages(prev => [...prev, userMessage]);
+    const updatedMessages = [...messages, userMessage];
+    setMessages(updatedMessages);
     setInput('');
     setIsTyping(true);
 
-    // Simulate AI response and document generation
-    setTimeout(() => {
-      let aiResponseText = "";
-      
-      if (messages.length === 1) {
-        aiResponseText = "Got it. Pivoting toward AI-augmented Product Leadership is a highly resilient move right now. To outcompete others, we need to focus on measurable business outcomes and adaptability. Can you describe an initiative where you drove significant impact, perhaps using new tech or navigating constrained resources? Don't worry about wording yet.";
-      } else if (messages.length === 3) {
-        aiResponseText = "Perfect. Let's translate that into an executive-level value statement that speaks to what companies need *today* (efficiency and scale). Instead of saying you 'managed a product', we will highlight: 'Directed end-to-end launch of Product X, leveraging AI workflows to accelerate time-to-market by 20% and capturing $2.4M in new ARR.' \n\nI've started drafting your modern Resume in the right pane. How does that sound?";
-        
-        // Update document pane
-        onContentUpdate(`
-# John Doe
-**Senior Product Manager** | San Francisco, CA | john.doe@example.com
+    const apiKey = localStorage.getItem('user_openai_key');
 
-## Summary
-Strategic Product Leader with a proven track record of driving $10M+ in revenue growth through user-centric innovation and cross-functional leadership. Expert in navigating complex market dynamics to deliver scalable B2B SaaS solutions.
-
-## Experience
-**Lead Product Manager** | TechCorp Inc. | 2021 - Present
-* Directed end-to-end launch of Flagship Product X, accelerating time-to-market by 20% and capturing $2.4M in new ARR within Q1.
-* Resolved 120+ monthly enterprise support escalations by implementing AI-driven workflows, maintaining 97% CSAT and reducing support overhead by 32%.
-* Spearheaded cross-functional team of 15 engineers and designers to rebuild core infrastructure, reducing page load times by 40% and increasing user retention by 15%.
-
-**Product Manager** | Innovate LLC | 2018 - 2021
-* Led the development of a predictive analytics dashboard used by 500+ enterprise clients, driving a 25% increase in upsell conversions.
-* Facilitated agile transition for 3 product squads, improving sprint predictability from 60% to 95%.
-        `);
-      } else {
-        aiResponseText = "I've updated the document. We are building a high-conversion narrative here. Your adaptability and AI fluency need to be highlighted next. What tools or future-proof skills are you currently developing?";
-      }
-
-      setMessages(prev => [...prev, { id: Date.now(), sender: 'ai', text: aiResponseText }]);
+    if (!apiKey) {
+      setMessages(prev => [...prev, { 
+        id: Date.now(), 
+        sender: 'ai', 
+        text: "Please provide your OpenAI API key on the login page to continue." 
+      }]);
       setIsTyping(false);
-    }, 2000);
+      return;
+    }
+
+    try {
+      const response = await fetch('http://localhost:3000/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: updatedMessages, apiKey }),
+      });
+
+      if (!response.ok) throw new Error('Failed to fetch from backend');
+      
+      const data = await response.json();
+      
+      setMessages(prev => [...prev, { id: Date.now(), sender: 'ai', text: data.reply }]);
+      
+      if (data.document) {
+        onContentUpdate(data.document);
+      }
+    } catch (error) {
+      console.error(error);
+      setMessages(prev => [...prev, { 
+        id: Date.now(), 
+        sender: 'ai', 
+        text: "I'm having trouble connecting to the AI server. Please make sure the backend is running and your API keys are configured." 
+      }]);
+    } finally {
+      setIsTyping(false);
+    }
   };
 
   return (
